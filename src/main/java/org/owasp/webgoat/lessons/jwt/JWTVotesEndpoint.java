@@ -1,6 +1,6 @@
 /*
- * SPDX-FileCopyrightText: Copyright © 2017 WebGoat authors
- * SPDX-License-Identifier: GPL-2.0-or-later
+- SPDX-FileCopyrightText: Copyright © 2017 WebGoat authors
+- SPDX-License-Identifier: GPL-2.0-or-later
  */
 package org.owasp.webgoat.lessons.jwt;
 
@@ -16,7 +16,6 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwt;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.impl.TextCodec;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,6 +30,7 @@ import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
 import org.owasp.webgoat.lessons.jwt.votes.Views;
 import org.owasp.webgoat.lessons.jwt.votes.Vote;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -53,15 +53,18 @@ import org.springframework.web.bind.annotation.RestController;
 })
 public class JWTVotesEndpoint implements AssignmentEndpoint {
 
-  public static final String JWT_PASSWORD = TextCodec.BASE64.encode("victory");
+  private final String jwtPassword;
   private static String validUsers = "TomJerrySylvester";
 
   private static int totalVotes = 38929;
   private final Map<String, Vote> votes = new HashMap<>();
   private final ObjectMapper objectMapper;
 
-  public JWTVotesEndpoint(ObjectMapper objectMapper) {
+  public JWTVotesEndpoint(
+      ObjectMapper objectMapper,
+      @Value("${webgoat.jwt.votes.signing-key:}") String jwtPassword) {
     this.objectMapper = objectMapper;
+    this.jwtPassword = jwtPassword;
   }
 
   @PostConstruct
@@ -115,7 +118,7 @@ public class JWTVotesEndpoint implements AssignmentEndpoint {
       String token =
           Jwts.builder()
               .setClaims(claims)
-              .signWith(io.jsonwebtoken.SignatureAlgorithm.HS512, JWT_PASSWORD)
+              .signWith(io.jsonwebtoken.SignatureAlgorithm.HS512, jwtPassword)
               .compact();
       Cookie cookie = new Cookie("access_token", token);
       response.addCookie(cookie);
@@ -138,7 +141,7 @@ public class JWTVotesEndpoint implements AssignmentEndpoint {
       serializationView = Views.GuestView.class;
     } else {
       try {
-        Jwt jwt = Jwts.parser().setSigningKey(JWT_PASSWORD).parse(accessToken);
+        Jwt jwt = Jwts.parser().setSigningKey(jwtPassword).parse(accessToken);
         Claims claims = (Claims) jwt.getBody();
         String user = (String) claims.get("user");
         if ("Guest".equals(user) || !validUsers.contains(user)) {
@@ -174,7 +177,7 @@ public class JWTVotesEndpoint implements AssignmentEndpoint {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     } else {
       try {
-        Jwt jwt = Jwts.parser().setSigningKey(JWT_PASSWORD).parse(accessToken);
+        Jwt jwt = Jwts.parser().setSigningKey(jwtPassword).parse(accessToken);
         Claims claims = (Claims) jwt.getBody();
         String user = (String) claims.get("user");
         if (!validUsers.contains(user)) {
@@ -197,7 +200,7 @@ public class JWTVotesEndpoint implements AssignmentEndpoint {
       return failed(this).feedback("jwt-invalid-token").build();
     } else {
       try {
-        Jwt jwt = Jwts.parser().setSigningKey(JWT_PASSWORD).parse(accessToken);
+        Jwt jwt = Jwts.parser().setSigningKey(jwtPassword).parse(accessToken);
         Claims claims = (Claims) jwt.getBody();
         boolean isAdmin = Boolean.valueOf(String.valueOf(claims.get("admin")));
         if (!isAdmin) {
